@@ -1,0 +1,8 @@
+.firebase/
+firebase-debug.log*
+node_modules/
+*.local
+*.backup.json
+*-BIZ-2plus2-*.json
+
+BIZ-2plus2-*.json
