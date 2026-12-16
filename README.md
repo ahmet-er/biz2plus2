@@ -81,3 +81,47 @@ Geliştirme verisini ayırmak istiyorsanız ayrı test projesi kullanın; üreti
 - https://firebase.google.com/docs/firestore/security/get-started
 - https://firebase.google.com/docs/firestore/quotas
 - https://firebase.google.com/docs/web/alt-setup
+
+## V1.1 — Tarih bazlı sorumluluklar (BIZ-001–008)
+
+Bu sürüm, kalıcı sorumluluk tanımı ile belirli bir tarihteki gerçekleşmeyi birbirinden ayırır.
+
+| Takip | Özellik | Kullanım |
+|---|---|---|
+| BIZ-001 | Tek seferlik görev devri | Bugün/Takvim → Bu tarihi düzenle → Bu tarih için yapacak kişi |
+| BIZ-002 | Gerçek tamamlayan | Tamamla → Gerçekte tamamlayan |
+| BIZ-003 | Planlanan ve gerçekleşen tarih | Tamamla → Gerçek tamamlanma tarihi |
+| BIZ-004 | Dönem görünümü | Takvim → Hafta/Ay → Dönem listesi; tekrar sıklığı ile filtrele |
+| BIZ-005 | Erteleme | Bu tarihi düzenle → Yapılacağı tarih |
+| BIZ-006 | Gecikenler | Sol menü → Gecikenler |
+| BIZ-007 | Planlanan/gerçekleşen iş yükü | İş yükü → Hafta/Ay; gerçek süre girilen tamamlanmalar |
+| BIZ-008 | Görev geçmişi | Geçmiş → Tamamlayan kişi filtresi; eski kaydı düzeltme/geri alma |
+| BIZ-009 | Bildirim | Sonraki sürüme bırakıldı |
+
+### Mevcut V1 kurulumunu yükseltme
+
+1. İki hesabın ortak verilerinin JSON yedeğini uygulamanın Ayarlar ekranından alın, güvenli bir yerel klasörde saklayın. Yedeği GitHub'a göndermeyin.
+2. Yükseltme sadece `public/index.html`, `public/app.js` ve yeni `public/occurrences.mjs` istemci dosyalarını değiştirir. Mevcut `public/firebase-config.js`, `firestore.rules`, `firestore.indexes.json` ve `public/tasks.js` dosyalarınızı **değiştirmeyin**. Açık kaynak deposunda gerçek Firebase yapılandırması veya UID bulunmamalı.
+3. Node.js 22+ ile otomatik testleri çalıştırın: `node --test tests/*.test.mjs`.
+4. Mevcut Firebase projenizde **yalnızca Hosting** yayınlayın: `firebase deploy --project PROJE_ID --only hosting` (Windows PowerShell'de `firebase.cmd`). Firebase CLI oturumunuz aynı olmalı. Yeni kullanıcı hesabı, veritabanı veya Firestore kuralı gerekli değil.
+5. Her iki cihazda eski sekmeleri kapatıp yeni sürümde tekrar giriş yapın. Eski istemci, yeni geçici devir/erteleme alanlarını tanımadığından eş zamanlı olarak V1'i kullanmayın. İlk V1.1 girişi mevcut Firestore dokümanındaki eski verileri koruyarak takip başlangıcını transaction ile kaydeder.
+6. Örnek bir mevcut görev ile diğer kişiye bir günlük devir yapın ve bir sonraki günün kalıcı sahibinin aynı kaldığını kontrol edin. Haftalık/aylık dönem listesinden planlanan tarihe ait bir görevi seçin; gerçek tamamlanma tarihini, kişiyi ve isterseniz süreyi kaydedin. Her iki hesapta sonuçlar aynı olmalı.
+
+### Uyumluluk ve tasarım tercihleri
+
+- Firestore'un `state.done` haritasındaki eski `görevId@YYYY-MM-DD: true` tamamlanma bayrakları aynen korunur. Aynı haritada ayrı bir ad alanı (`occ:görevId@YYYY-MM-DD`) gerçekleşmeye özgü plan, orijinal tarih anahtarı, yeni tarih, tamamlayan, gerçek tarih ve süreyi saklar. `_biz22_v11` takip başlangıcını saklar. Güvenlik kuralları değişmez.
+- Eski tamamlamalarda gerçek kişi/tarih/süre bilinmez; elle düzeltilmedikçe geçmişte “Bilinmiyor” görünür ve gerçekleşen süreye katılmaz. Eski kaydın isim/sorumlu/süre şablonunu geçmişe ait kesin kanıt olarak yorumlamayın; V1 bu ayrıntıları saklamıyordu.
+- Ertelenen örneğin kimliği ilk planlanan tarihidir. Aynı günün düzenli göreviyle çakışırsa ikisi ayrı örnek olarak gösterilir. Tamamlanan örneği taşımak için önce tamamlanmayı geri alın. Gerçek tamamlanma günü öne/geriye seçilebilir; gelecek tarih seçilemez.
+- Otomatik gecikme listesi yükseltmenin/takibin başladığı tarihten itibaren son 90 günü tarar. Daha eski açık kayıtlar daha önce açıkça düzenlendiyse görünür. Yeni etkinleştirilen veya tekrarı değiştirilen görevlerin düzenli planı değişiklik tarihinden itibaren başlar; daha önce kaydedilmemiş geçmiş rutinler kesin bir geçmiş takvimi değildir.
+- İş yükü raporunda planlanan süre güncel takvimdeki tarihe, gerçekleşen süre gerçek tamamlanma tarihine göre gruplanır. Süre boşsa tahmin yapılmaz. Ortak/dönüşümlü işler ayrı kategori olarak kalır; kişilere zorla yarı yarıya paylaştırılmaz. Önceki kalıcı haftalık tahmin ayrı bölümde korunmuştur.
+- Geçmiş bir tamamlanma listesi ve düzeltme olanağıdır, değiştirilemez audit log değildir. Tamamlayan kişi kullanıcı tarafından açıkça seçilir; e-posta/UID ile kişi rolü eşleşmesi varsayılmaz. İki yetkili hesap için ortak veri yazma hakkı aynıdır.
+- Tek Firestore dokümanı sınırı devam eder. Ayarlarda yaklaşık JSON boyutu ve 500 kB'de uyarı gösterilir; 700 kB uygulama eşiğinde yazım durdurulur. Kayıtlar otomatik silinmez. Uzun süreli geçmiş için sonraki altyapı sürümünde ayrı koleksiyonlara geçin.
+- Gerçek Firebase projesinde canlı kabul testi geliştirici ortamında yapılmamıştır. Model ve hafif DOM/Firestore test doubles ile otomatik testler, JS syntax kontrolü ve Git yaması doğrulaması mevcuttur.
+
+### Testler
+
+```bash
+node --test tests/*.test.mjs
+```
+
+Testler hariç gerçek veya kişisel kullanıcı verisi repo içerisinde bulunmamalıdır.
